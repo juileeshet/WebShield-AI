@@ -62,6 +62,7 @@ Provides model performance and evaluation metrics, including:
 Open a terminal and run:
 
 ```cmd
+cd WebShield-AI-main
 cd backend
 python -m uvicorn main:app --reload --port 8000
 ```
@@ -73,6 +74,7 @@ The FastAPI backend will start on port **8000**.
 Open another terminal and run:
 
 ```cmd
+cd WebShield-AI-main
 cd frontend
 npm run dev
 ```
