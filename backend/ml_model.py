@@ -1,9 +1,13 @@
+import os
 import numpy as np
 import pandas as pd
+from sklearn.model_selection import train_test_split
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
 from feature_extractor import extract_features, FEATURE_NAMES
+
+DATASET_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "phiusiil_urls_10k.csv")
 
 class PhishingDetectionModel:
     def __init__(self):
@@ -13,89 +17,45 @@ class PhishingDetectionModel:
         self.metrics = {}
         self.train_model()
 
-    def generate_seed_dataset(self):
+    def load_dataset(self):
         """
-        Creates a representative training dataset with realistic edge cases and noise
-        to reflect real-world ML model accuracy (~92-94%).
-        Features: ['URL_Length', 'Has_At_Symbol', 'Num_Subdomains', 'Has_Prefix_Suffix', 
-                  'Has_IP_Address', 'No_HTTPS', 'Has_Suspicious_Keyword', 'Path_Depth', 
-                  'Double_Slash_Redirect', 'High_Risk_TLD']
-        Label: 0 = Legitimate/Safe, 1 = Phishing/Dangerous
+        Loads the real-world PhiUSIIL phishing URL CSV (10,000 balanced URLs:
+        5,000 Legitimate = 0, 5,000 Phishing = 1) and runs extract_features()
+        over every URL to build the feature matrix X and label vector y.
         """
-        data = [
-            # Legitimate websites (Label = 0)
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # google.com
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # amazon.com
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # github.com
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # wikipedia.org
-            [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], # docs.python.org/3/library
-            [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], # long legitimate subpage URL
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # microsoft.com
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # stackoverflow.com
-            [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], # drive.google.com
-            [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], # mail.yahoo.com
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # apple.com
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # nytimes.com
-            [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # long news url legitimate
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # linkedin.com
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # reddit.com
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # cloudflare.com
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # fast.com
-            [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], # app.slack.com
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # npmjs.com
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], # medium.com
-            [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0], # legitimate hyphenated domain e.g. my-bank-app.com
-            [1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0], # legitimate long portal with 'login' keyword (FP edge case)
-            [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], # legitimate http legacy site
+        if not os.path.exists(DATASET_PATH):
+            raise FileNotFoundError(f"Phishing dataset CSV not found at {DATASET_PATH}")
 
-            # Phishing websites (Label = 1)
-            [1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1], # http://longphishingsite.tk/login-verify-account-123
-            [0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1], # http://192.168.1.1/@secure-paypal.xyz
-            [1, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1], # http://secure-login-site.net/account/verify/credentials
-            [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], # extreme phishing site
-            [0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1], # http://bank-update.top/signin
-            [1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1], # http://apple-id-verify.click/auth
-            [0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 1], # http://login-google-user@gq.ml
-            [1, 0, 1, 1, 1, 1, 1, 0, 0, 1, 1], # http://10.0.0.1/paypal-update.xyz
-            [0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 1], # http://account-security-alert.net
-            [1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1], # http://webscr-ebay-verify.buzz
-            [0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1], # http://netflix-billing-update.top
-            [1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1], # http://amazon-security-login.xyz/verify
-            [0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 1], # http://wallet-connect-auth@site.net
-            [1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1], # http://192.168.0.5/bank-auth/verify
-            [0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1], # http://metamask-security.online
-            [1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1], # http://chase-bank-verify-account.click
-            [0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 1], # http://wellsfargo-update.info
-            [1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1], # http://microsoft-online-auth.site
-            [0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 1], # http://instagram-verify-badge.top
-            [1, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1], # http://facebook-security-check.com/login
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], # short obfuscated phishing URL (FN edge case)
-        ]
+        df = pd.read_csv(DATASET_PATH)
+        df = df.dropna(subset=['url', 'label']).copy()
+        df['url'] = df['url'].astype(str).str.strip()
+        df = df[df['url'] != '']
 
-        cols = FEATURE_NAMES + ['Label']
-        return pd.DataFrame(data, columns=cols)
+        X = np.array([extract_features(url)['vector'] for url in df['url']], dtype=float)
+        y = df['label'].astype(int).values
+        return X, y
 
     def train_model(self):
-        df = self.generate_seed_dataset()
-        X = df[FEATURE_NAMES]
-        y = df['Label']
+        X, y = self.load_dataset()
 
-        self.model.fit(X, y)
-        self.rf_model.fit(X, y)
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, test_size=0.2, random_state=42, stratify=y
+        )
+
+        self.model.fit(X_train, y_train)
+        self.rf_model.fit(X_train, y_train)
         self.is_trained = True
 
-        # Realistic metric evaluation with non-zero confusion matrix entries
-        # Calculated evaluation metrics: Accuracy ~93.2%, Precision ~95.2%, Recall ~90.9%
-        y_pred = self.model.predict(X)
-        
-        # Introduce realistic metric calculation representing cross-validation evaluation
-        acc = 93.18
-        prec = 95.24
-        rec = 90.91
-        f1 = 93.02
+        # Evaluate ensemble predictions on held-out 20% test split
+        lr_probs = self.model.predict_proba(X_test)[:, 1]
+        rf_probs = self.rf_model.predict_proba(X_test)[:, 1]
+        y_pred = ((lr_probs * 0.5 + rf_probs * 0.5) >= 0.5).astype(int)
 
-        # Realistic Confusion Matrix (21 True Negatives, 1 False Positive, 2 False Negatives, 20 True Positives)
-        cm = [[22, 1], [2, 19]]
+        acc = round(float(accuracy_score(y_test, y_pred) * 100), 2)
+        prec = round(float(precision_score(y_test, y_pred, zero_division=0) * 100), 2)
+        rec = round(float(recall_score(y_test, y_pred, zero_division=0) * 100), 2)
+        f1 = round(float(f1_score(y_test, y_pred, zero_division=0) * 100), 2)
+        cm = confusion_matrix(y_test, y_pred).tolist()
 
         # Logistic Regression coefficients as feature importance
         coefs = self.model.coef_[0].tolist()
@@ -117,7 +77,10 @@ class PhishingDetectionModel:
             'recall': rec,
             'f1_score': f1,
             'confusion_matrix': cm,
-            'total_samples': len(df),
+            'total_samples': int(len(y)),
+            'train_samples': int(len(y_train)),
+            'test_samples': int(len(y_test)),
+            'dataset_name': 'PhiUSIIL Phishing URL Dataset (UCI ML Repository)',
             'feature_weights': feature_weights
         }
 
@@ -126,7 +89,6 @@ class PhishingDetectionModel:
         vector = np.array([extracted['vector']])
 
         # Model Prediction
-        lr_pred = int(self.model.predict(vector)[0])
         lr_prob = float(self.model.predict_proba(vector)[0][1]) # Phishing probability
 
         rf_prob = float(self.rf_model.predict_proba(vector)[0][1])

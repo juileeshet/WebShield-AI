@@ -109,7 +109,7 @@ export default function ModelMetrics() {
                   Confusion Matrix & Model Architecture
                 </h3>
                 <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
-                  Computed dynamically from PhishTank benchmark dataset + live persistent URL scans ({metrics.total_samples} total evaluation records).
+                  Evaluated on a 20% held-out test split ({metrics.test_samples ?? 2000} URLs) from {metrics.total_samples?.toLocaleString()} real URLs in {metrics.dataset_name || 'PhiUSIIL Phishing URL Dataset'}.
                 </p>
 
                 {metrics.confusion_matrix && (
@@ -150,8 +150,8 @@ export default function ModelMetrics() {
                     <li>Primary Model: Scikit-Learn LogisticRegression(solver='liblinear')</li>
                     <li>Ensemble Model: RandomForestClassifier(n_estimators=50)</li>
                     <li>Feature Pipeline: 10 Lexical & Structural URL Indicators</li>
-                    <li>Dataset Source: PhishTank & OpenPhish Phishing Repository + Live App Scans</li>
-                    <li>Evaluated Sample Count: {metrics.total_samples} Active Audit Records</li>
+                    <li>Dataset Source: {metrics.dataset_name || 'PhiUSIIL Phishing URL Dataset (UCI ML Repository)'}</li>
+                    <li>Train / Test Split: {metrics.train_samples?.toLocaleString() ?? '8,000'} Train / {metrics.test_samples?.toLocaleString() ?? '2,000'} Test ({metrics.total_samples?.toLocaleString()} Total URLs)</li>
                   </ul>
                 </div>
               </div>

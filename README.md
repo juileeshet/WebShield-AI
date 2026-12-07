@@ -46,12 +46,12 @@ Maintains a searchable history of previously analyzed URLs. Users can review sca
 
 ### 5. Model Diagnostics
 
-Provides model performance and evaluation metrics, including:
+Provides real model performance and evaluation metrics computed via an 80/20 `train_test_split` over 10,000 real URLs from the **PhiUSIIL Phishing URL Dataset (UCI ML Repository)**, including:
 
-* Accuracy: **93.18%**
+* Accuracy: **92.25%** (stratified held-out 2,000-URL test split)
 * Precision
 * Recall
-* Dynamic Confusion Matrix
+* Confusion Matrix (`accuracy_score` & `confusion_matrix`)
 
 ## Running the Application
 

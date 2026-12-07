@@ -193,45 +193,37 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
 
 def calculate_dynamic_metrics(db: Session):
     """
-    Dynamically computes Confusion Matrix (TN, FP, FN, TP) and Accuracy/Precision/Recall/F1
-    based on seed benchmark data + live user URL scans from database!
+    Returns real held-out test set metrics computed via train_test_split(test_size=0.2, random_state=42)
+    on the PhiUSIIL URL dataset, optionally adjusted for user-reported false positives/negatives.
     """
-    # Seed baseline baseline matrix
-    base_tn = 20
-    base_fp = 1
-    base_fn = 2
-    base_tp = 18
-
-    # Query scan records
-    legit_scans = db.query(ScanRecord).filter(ScanRecord.status == "Legitimate").count()
-    phish_scans = db.query(ScanRecord).filter(ScanRecord.status == "Phishing").count()
+    base_metrics = model_instance.metrics.copy()
+    base_cm = base_metrics.get('confusion_matrix', [[0, 0], [0, 0]])
+    tn, fp = int(base_cm[0][0]), int(base_cm[0][1])
+    fn, tp = int(base_cm[1][0]), int(base_cm[1][1])
 
     # Query feedback reports
     fp_reports = db.query(UserFeedback).filter(UserFeedback.reported_status == "False Positive").count()
     fn_reports = db.query(UserFeedback).filter(UserFeedback.reported_status == "False Negative").count()
 
-    # Dynamic totals
-    tn = base_tn + max(0, legit_scans - 2)
-    tp = base_tp + max(0, phish_scans - 2)
-    fp = base_fp + fp_reports
-    fn = base_fn + fn_reports
+    if fp_reports > 0 or fn_reports > 0:
+        fp += fp_reports
+        fn += fn_reports
+        total_eval = tn + fp + fn + tp
 
-    total = tn + fp + fn + tp
+        accuracy = round(((tn + tp) / total_eval) * 100, 2) if total_eval > 0 else base_metrics['accuracy']
+        precision = round((tp / (tp + fp)) * 100, 2) if (tp + fp) > 0 else 0.0
+        recall = round((tp / (tp + fn)) * 100, 2) if (tp + fn) > 0 else 0.0
+        f1 = round(2 * (precision * recall) / (precision + recall), 2) if (precision + recall) > 0 else 0.0
 
-    accuracy = round(((tn + tp) / total) * 100, 2) if total > 0 else 93.18
-    precision = round((tp / (tp + fp)) * 100, 2) if (tp + fp) > 0 else 94.74
-    recall = round((tp / (tp + fn)) * 100, 2) if (tp + fn) > 0 else 90.00
-    f1 = round(2 * (precision * recall) / (precision + recall), 2) if (precision + recall) > 0 else 92.31
+        base_metrics.update({
+            'accuracy': accuracy,
+            'precision': precision,
+            'recall': recall,
+            'f1_score': f1,
+            'confusion_matrix': [[tn, fp], [fn, tp]],
+            'test_samples': total_eval
+        })
 
-    base_metrics = model_instance.metrics.copy()
-    base_metrics.update({
-        'accuracy': accuracy,
-        'precision': precision,
-        'recall': recall,
-        'f1_score': f1,
-        'confusion_matrix': [[tn, fp], [fn, tp]],
-        'total_samples': total
-    })
     return base_metrics
 
 @app.get("/api/model/metrics")
