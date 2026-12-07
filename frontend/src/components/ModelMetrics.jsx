@@ -27,13 +27,13 @@ export default function ModelMetrics() {
   return (
     <div className="metrics-container">
       <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
             <h2 className="card-title">
               <CpuIcon style={{ color: 'var(--accent-primary)' }} />
               Machine Learning Model Intelligence & Diagnostics
             </h2>
-            <p className="card-desc">Evaluations, feature coefficient weights, and confusion matrix analytics</p>
+            <p className="card-desc">Offline held-out test evaluations, feature weights, domain-level generalization, and feedback logs</p>
           </div>
           <button className="btn-secondary" onClick={fetchMetrics} disabled={loading}>
             <RefreshIcon style={{ width: 16, height: 16 }} /> Refresh Metrics
@@ -106,10 +106,10 @@ export default function ModelMetrics() {
               {/* Confusion Matrix & Details */}
               <div>
                 <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '0.25rem', color: 'var(--text-primary)' }}>
-                  Confusion Matrix & Model Architecture
+                  Offline Test Confusion Matrix & Architecture
                 </h3>
                 <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
-                  Evaluated on a 20% held-out test split ({metrics.test_samples ?? 2000} URLs) from {metrics.total_samples?.toLocaleString()} real URLs in {metrics.dataset_name || 'PhiUSIIL Phishing URL Dataset'}.
+                  Stratified 20% held-out URL test split ({metrics.test_samples?.toLocaleString()} URLs) from {metrics.total_samples?.toLocaleString()} real URLs in {metrics.dataset_name}.
                 </p>
 
                 {metrics.confusion_matrix && (
@@ -144,16 +144,47 @@ export default function ModelMetrics() {
                   </div>
                 )}
 
-                <div style={{ background: '#f8f4ed', border: '1px solid var(--border-color)', borderRadius: 10, padding: '1rem', fontSize: '0.8125rem' }}>
+                <div style={{ background: '#f8f4ed', border: '1px solid var(--border-color)', borderRadius: 10, padding: '1rem', fontSize: '0.8125rem', marginBottom: '1.25rem' }}>
                   <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>Algorithm Technical Specifications:</div>
                   <ul style={{ paddingLeft: '1.25rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                    <li>Primary Model: Scikit-Learn LogisticRegression(solver='liblinear')</li>
-                    <li>Ensemble Model: RandomForestClassifier(n_estimators=50)</li>
-                    <li>Feature Pipeline: 10 Lexical & Structural URL Indicators</li>
-                    <li>Dataset Source: {metrics.dataset_name || 'PhiUSIIL Phishing URL Dataset (UCI ML Repository)'}</li>
-                    <li>Train / Test Split: {metrics.train_samples?.toLocaleString() ?? '8,000'} Train / {metrics.test_samples?.toLocaleString() ?? '2,000'} Test ({metrics.total_samples?.toLocaleString()} Total URLs)</li>
+                    <li>Ensemble: 50% LogisticRegression(solver='liblinear') + 50% RandomForestClassifier(n_estimators=50)</li>
+                    <li>Decision Threshold: P(Phishing) &gt;= {metrics.threshold ?? 0.45}</li>
+                    <li>Feature Pipeline: 10 Lexical &amp; Structural URL Indicators</li>
+                    <li>Dataset Source: {metrics.dataset_name}</li>
+                    <li>Stratified URL Split: {metrics.train_samples?.toLocaleString()} Train / {metrics.test_samples?.toLocaleString()} Test ({metrics.total_samples?.toLocaleString()} Total URLs)</li>
                   </ul>
                 </div>
+
+                {metrics.domain_split_metrics && (
+                  <div style={{ background: '#ffffff', border: '1px solid var(--border-color)', borderRadius: 10, padding: '1rem', fontSize: '0.8125rem', marginBottom: '1.25rem' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                      Domain-Level Generalization (GroupShuffleSplit)
+                    </div>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                      Evaluated on {metrics.domain_split_metrics.test_samples?.toLocaleString()} URLs across {metrics.domain_split_metrics.unique_test_domains?.toLocaleString()} unseen root domains (no domain overlap between train and test).
+                    </p>
+                    <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontWeight: 600 }}>
+                      <span>Accuracy: {metrics.domain_split_metrics.accuracy}%</span>
+                      <span>Precision: {metrics.domain_split_metrics.precision}%</span>
+                      <span>Recall: {metrics.domain_split_metrics.recall}%</span>
+                      <span>F1: {metrics.domain_split_metrics.f1_score}%</span>
+                    </div>
+                  </div>
+                )}
+
+                {metrics.feedback_summary && (
+                  <div style={{ background: '#ffffff', border: '1px solid var(--border-color)', borderRadius: 10, padding: '1rem', fontSize: '0.8125rem' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                      User Feedback Log (Separate from Offline Metrics)
+                    </div>
+                    <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', color: 'var(--text-secondary)' }}>
+                      <span>Total Logged: <strong>{metrics.feedback_summary.total_feedback}</strong></span>
+                      <span>Confirmed: <strong>{metrics.feedback_summary.confirmed_reports}</strong></span>
+                      <span>False Positives: <strong>{metrics.feedback_summary.false_positive_reports}</strong></span>
+                      <span>False Negatives: <strong>{metrics.feedback_summary.false_negative_reports}</strong></span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </>

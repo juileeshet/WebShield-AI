@@ -17,9 +17,10 @@ IP_PATTERN = re.compile(r'^(http|https)://(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?(?:/.*
 def extract_features(url_str: str) -> dict:
     """
     Extracts 10 structural and lexical features from a raw URL string.
-    Returns a dictionary of feature names to integer values (0 or 1, or numeric values).
+    Returns a dictionary of feature values plus the numerical vector used by ML models.
     """
-    url = url_str.strip()
+    raw_url = str(url_str or '').strip()
+    url = raw_url
     if not url.startswith(('http://', 'https://')):
         url = 'http://' + url
 
@@ -27,24 +28,21 @@ def extract_features(url_str: str) -> dict:
         parsed = urlparse(url)
         hostname = parsed.hostname or ''
         path = parsed.path or ''
-        query = parsed.query or ''
     except Exception:
         hostname = url
         path = ''
-        query = ''
 
     # Feature 1: URL Length (1 if >= 54 chars)
-    url_length_flag = 1 if len(url_str) >= 54 else 0
+    url_length_flag = 1 if len(raw_url) >= 54 else 0
 
     # Feature 2: Has '@' Symbol
-    has_at_symbol = 1 if '@' in url_str else 0
+    has_at_symbol = 1 if '@' in raw_url else 0
 
-    # Feature 3: Number of Subdomains
-    hostname_parts = hostname.split('.')
+    # Feature 3: Number of Subdomains (actual non-negative count)
+    hostname_parts = [part for part in hostname.split('.') if part]
     if hostname_parts and hostname_parts[0] in ['www', 'www2', 'www3']:
         hostname_parts = hostname_parts[1:]
     num_subdomains = max(0, len(hostname_parts) - 2)
-    subdomain_flag = 1 if num_subdomains >= 2 else (0.5 if num_subdomains == 1 else 0)
 
     # Feature 4: Has Prefix/Suffix (hyphen in domain)
     has_prefix_suffix = 1 if '-' in hostname else 0
@@ -53,10 +51,10 @@ def extract_features(url_str: str) -> dict:
     has_ip_address = 1 if IP_PATTERN.match(url) or re.search(r'\b(?:\d{1,3}\.){3}\d{1,3}\b', hostname) else 0
 
     # Feature 6: Missing HTTPS Protocol
-    no_https = 0 if url_str.lower().startswith('https://') else 1
+    no_https = 0 if raw_url.lower().startswith('https://') else 1
 
     # Feature 7: Has Suspicious Keyword in Path/Query/Hostname
-    full_url_lower = url_str.lower()
+    full_url_lower = raw_url.lower()
     has_suspicious_keyword = 1 if any(kw in full_url_lower for kw in SUSPICIOUS_KEYWORDS) else 0
 
     # Feature 8: URL Path Depth
@@ -70,11 +68,11 @@ def extract_features(url_str: str) -> dict:
     # Feature 10: TLD Risk
     tld_risk = 1 if any(hostname.lower().endswith(tld) for tld in HIGH_RISK_TLDS) else 0
 
-    # Binary / ML numerical vector representation
+    # Numerical vector aligned with FEATURE_NAMES
     vector = [
         url_length_flag,
         has_at_symbol,
-        1 if num_subdomains >= 1 else 0,
+        num_subdomains,
         has_prefix_suffix,
         has_ip_address,
         no_https,
@@ -85,7 +83,7 @@ def extract_features(url_str: str) -> dict:
     ]
 
     details = {
-        'url_length': len(url_str),
+        'url_length': len(raw_url),
         'url_length_flag': url_length_flag,
         'has_at_symbol': has_at_symbol,
         'num_subdomains': num_subdomains,
@@ -95,6 +93,7 @@ def extract_features(url_str: str) -> dict:
         'no_https': no_https,
         'has_suspicious_keyword': has_suspicious_keyword,
         'url_depth': url_depth,
+        'depth_flag': depth_flag,
         'has_double_slash': has_double_slash,
         'tld_risk': tld_risk,
         'vector': vector

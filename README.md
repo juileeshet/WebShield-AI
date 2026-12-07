@@ -27,9 +27,9 @@
 
 Analyzes submitted URLs using **10 URL-based feature signals** and generates a corresponding phishing risk score to assess the potential threat level.
 
-### 2. Interactive Simulator
+### 2. Interactive ML Simulator
 
-Provides a **What-If feature simulator** that allows users to modify individual URL characteristics and observe how changes affect the model's predicted probability in real time.
+Provides a **What-If feature simulator** backed by `POST /api/simulate` that evaluates modified 10-feature vectors through the actual trained Logistic Regression + Random Forest ensemble in real time.
 
 ### 3. Threat Dashboard
 
@@ -46,12 +46,12 @@ Maintains a searchable history of previously analyzed URLs. Users can review sca
 
 ### 5. Model Diagnostics
 
-Provides real model performance and evaluation metrics computed via an 80/20 `train_test_split` over 10,000 real URLs from the **PhiUSIIL Phishing URL Dataset (UCI ML Repository)**, including:
+Provides offline evaluation metrics computed via stratified 80/20 `train_test_split` (plus a `GroupShuffleSplit` domain-level generalization check) over 10,000 real URLs from the **PhiUSIIL Phishing URL Dataset (UCI ML Repository)**:
 
-* Accuracy: **92.25%** (stratified held-out 2,000-URL test split)
-* Precision
-* Recall
-* Confusion Matrix (`accuracy_score` & `confusion_matrix`)
+* Accuracy: **93.0%** (stratified held-out 2,000-URL test split at threshold `0.45`)
+* Precision: **97.15%** | Recall: **88.6%** | F1-Score: **92.68%**
+* Confusion Matrix (`[[974, 26], [114, 886]]`)
+* Domain-Level Split Metrics & Separate User Feedback Log Summary
 
 ## Running the Application
 
